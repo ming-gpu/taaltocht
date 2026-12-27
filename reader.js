@@ -53,6 +53,7 @@ function storyLines(text,n){
 const readingWords=new Map([
   ['minderheid','de minderheid','minority','Women make up less than half of the team.'],
   ['leiden','leiden','to lead','Het team leiden means to be in charge of the team.'],
+  ['geen zin in','geen zin hebben in','to have no desire for','Ik had geen zin in gedoe means I didn’t want any hassle.'],
   ['gedoe','het gedoe','hassle or fuss','Jacinta wants to avoid trouble with her colleague.'],
   ['achteraf','achteraf','in hindsight','She looks back on a decision she already made.'],
   ['zelfvertrouwen','het zelfvertrouwen','self-confidence','Vertrouwen in jezelf means believing in yourself.'],
