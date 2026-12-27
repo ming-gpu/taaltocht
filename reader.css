@@ -64,3 +64,9 @@ body:has(dialog[open]){overflow:hidden}
   .word-index h3{font-size:16px}
 }
 
+.reading-text .story-term{display:inline;padding:0 2px;color:#006953;font-weight:800;border-radius:4px;background:#dff8ef;text-decoration:none;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.reading-text .story-term:hover,.reading-text .story-term[aria-expanded=true]{background:#ffea92;color:#523d00}
+.word-help{background:#f2faf8;border-left:4px solid var(--mint);border-radius:10px;padding:12px 15px;margin:0 0 12px;font-size:16px}
+.word-help strong{color:var(--teal);font-weight:950}
+.word-help div{margin:5px 0;font-weight:650}
+.word-help .link{min-height:34px}

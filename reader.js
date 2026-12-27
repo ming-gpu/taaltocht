@@ -44,16 +44,88 @@ function materialPanel(key,browse=false){
 function closeReading(label){
   return '<div class="read-action">'+dataButton('close',label,'primary return-task')+'</div>';
 }
+// Use the same paragraph boundaries for the short story and the original.
+function storyLines(text,n){
+  const [start,end]=episodes[text][n];
+  return (course.adapted?.[text]||course.readings[text].paragraphs).slice(start-2,end-1);
+}
+// Match the form in the story, teach the dictionary form and its use here.
+const readingWords=new Map([
+  ['minderheid','de minderheid','minority','Women make up less than half of the team.'],
+  ['leiden','leiden','to lead','Het team leiden means to be in charge of the team.'],
+  ['gedoe','het gedoe','hassle or fuss','Jacinta wants to avoid trouble with her colleague.'],
+  ['achteraf','achteraf','in hindsight','She looks back on a decision she already made.'],
+  ['zelfvertrouwen','het zelfvertrouwen','self-confidence','Vertrouwen in jezelf means believing in yourself.'],
+  ['ondersteuning','de ondersteuning','support','Ondersteuning bieden means to offer help.'],
+  ['techniek','de techniek','technology','Here it means technical knowledge.'],
+  ['er niet bij horen','erbij horen','to belong','With niet, the women feel left out.'],
+  ['serieus genomen worden','serieus nemen','to take seriously','Worden makes this passive. They want to be taken seriously.'],
+  ['advies','het advies','advice','Advies geven means to suggest what someone should do.'],
+  ['trots','trots op','proud of','Wees trots op jezelf means be proud of yourself.'],
+  ['klanten','de klant','customer','Klanten is plural. These are the people who use the software.'],
+  ['schoonheidsspecialist','de schoonheidsspecialist','beautician','Someone who gives beauty treatments.'],
+  ['vakbeurs','de vakbeurs','trade fair','An event where people discover products for their profession.'],
+  ['folder','de folder','leaflet','Here it means a small printed brochure.'],
+  ['vertegenwoordiger','de vertegenwoordiger','sales representative','Someone who sells products for a company.'],
+  ['beeld','het beeld','idea or impression','Here it means how we imagine a profession.'],
+  ['onderzoeker','de onderzoeker','researcher','Someone who studies a subject.'],
+  ['beroepen','het beroep','profession','Beroepen is the plural form.'],
+  ['in stand','in stand houden','to keep something going','Houden and in stand go together. The old idea continues.'],
+  ['onzin','de onzin','nonsense','Ik vind het onzin means I think it makes no sense.'],
+  ['in hokjes duwen','iemand in hokjes duwen','to pigeonhole someone','Literally, to put people into little boxes.'],
+  ['ambacht','het ambacht','craft or skilled trade','A skill you learn by working with your hands.'],
+  ['bedrijfsjurist','de bedrijfsjurist','company lawyer','A lawyer who works for a business.'],
+  ['tegenzin','met tegenzin','reluctantly','Marleen dreads going back to work.'],
+  ['houd ik niet vol','volhouden','to keep going','Dit houd ik niet vol means I can’t keep this up.'],
+  ['zit tegen een burn-out aan','tegen iets aan zitten','to be on the verge of something','She feels close to burning out.'],
+  ['hakte de knoop door','de knoop doorhakken','to make a decision','Hakte is the past tense of hakken. She finally decides.'],
+  ['ontslag','ontslag nemen','to resign','She chooses to leave her job.'],
+  ['opleiding','de opleiding','training programme','Een opleiding tot yogadocent prepares you to teach yoga.'],
+  ['salaris','het salaris','salary','The pay you receive from your employer.'],
+  ['leenden','lenen','to lend or borrow','Her parents lend her money. Geld lenen van iemand means to borrow from someone.'],
+  ['huur','de huur','rent','The amount paid each month for a home.'],
+  ['inmiddels','inmiddels','by now','This signals a change since she left her old job.'],
+  ['kosten','de kosten','expenses','The money she needs for everyday life.'],
+  ['zit ze goed in haar vel','goed in je vel zitten','to feel good about yourself','With ze, je vel becomes haar vel.'],
+  ['zin in','zin hebben in','to feel like doing something','She looks forward to teaching each week.']
+].map(([form,...entry])=>[form,entry]));
+const storyPattern=new RegExp('\\b('+[...readingWords.keys()].join('|')+')\\b','giu');
+function highlightStory(line){
+  return line.split(storyPattern).map((part,i)=>i%2?
+    `<button data-reader="lookup" class="gloss-word story-term" aria-expanded="false">${escapeText(part)}</button>`:
+    escapeText(part)).join('');
+}
+function lookup(btn){
+  const open=btn.getAttribute('aria-expanded')==='true';
+  dialog.querySelector('.word-help')?.remove();
+  dialog.querySelector('.story-term[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+  if(open)return;
+  const [term,en,why]=readingWords.get(btn.textContent.toLowerCase());
+  const note=document.createElement('div');
+  note.className='word-help';
+  note.lang='en';
+  note.setAttribute('role','status');
+  note.innerHTML=`<strong lang="nl">${escapeText(term)}</strong> · ${escapeText(en)}
+    <div>${escapeText(why)}</div>${readButton('hearword',ico('sound')+' Listen','link')}`;
+  btn.setAttribute('aria-expanded','true');
+  btn.closest('.read-line').after(note);
+  if(note.getBoundingClientRect().bottom>dialog.querySelector('.read-action').getBoundingClientRect().top)
+    note.scrollIntoView({block:'center'});
+}
 function readingPanel(){
   const {text}=task,writing=task.kind==='write';
   const n=writing?retell[task.n][2]:task.n,ep=episodes[text][n];
   const page=pageByKey.get('5.2-t'+(text+1));
+  const lines=storyLines(text,n).map((line,i)=>
+    `<div class="read-line"><p>${highlightStory(line)}</p>${readButton('story:'+i,ico('sound')+'<span class="sr">Read aloud</span>','round')}</div>`).join('');
   silence();
   popup(ep[2],`<div class="reader"><article class="reader-page" data-page="${page.key}">
     <div class="eyebrow">${lessons[text+2][0]} · ${n+1} of 3</div>
-    <p class="reader-tip">${writing?retell[task.n][0]:ep[3]} <br>Tap underlined words for English.</p>
-    <div class="reading-text" lang="nl">${content(page,ep[0],ep[1])}</div>
-    </article>${closeReading('Answer '+ico('arrow'))}</div>`);
+    <p class="reader-tip">${writing?retell[task.n][0]:storyQuestions[text][n]}</p>
+    <small>Tap a highlighted word or phrase for its meaning.</small>
+    <div class="reading-text" lang="nl">${lines}</div>
+    ${course.adapted?`<details><summary>Original passage</summary><div class="reading-text" lang="nl">${content(page,ep[0],ep[1])}</div></details>`:''}
+    </article>${closeReading((writing?'Back to sentence':'Answer')+' '+ico('arrow'))}</div>`);
 }
 function openLessonNotes(){
   if(['episode','write'].includes(task.kind))return readingPanel();
@@ -68,8 +140,10 @@ function openLessonNotes(){
   }
   if(kind==='situation'||kind==='choice')return note('Use the context','<p>'+cardFor(task).scene+'</p><p>Say the whole sentence with each choice. Which one preserves the meaning?</p>');
   if(kind==='connect'||kind==='pairs')return note('Matching','<p>Pick a pair with the same meaning. Start on either side. A wrong pair gives you a clue.</p>');
-  if(kind==='speak')return note('Your turn','<p>'+['What do you look for in a manager?','Can you get started in IT without experience?','How do you help a new colleague?','What matters most in a job?','What did you want to be when you were younger?','Which profession interests you?','Would you change jobs?','Which job would you like to try for one day?'][task.n]+'</p><p>Choose your own view. Recordings are for local playback and comparison.</p>');
-  if(kind==='past'||kind==='pastBuild')return note('Past tense','<p>With hebben or zijn, look for a past participle. Otherwise check the subject and choose a singular or plural past form.</p><p lang="nl">Ik ging naar huis. · We gingen naar huis. · Ik ben naar huis gegaan.</p>');
+  if(kind==='speak')return note('Your turn','<p>'+talkEnglish[task.n][0]+'</p><p>Choose your own view. Recordings are for local playback and comparison.</p>');
+  if(kind==='stress'||kind==='contrast')return note('Sentence stress',stressTip);
+  if(kind==='reply')return note('Respond to a suggestion',toneTip);
+  if(kind==='past'||kind==='pastBuild')return note('Past tense',pastTip+'<p lang="nl">Ik ging naar huis. · We gingen naar huis. · Ik ben naar huis gegaan.</p>');
   if(task.kind==='rule')return popup('Grammar',ruleTip(task.id)+dataButton('close','Back to lesson','primary'));
   return materialPanel(lessonMaterial());
 }
@@ -201,6 +275,8 @@ function readerClick(btn){
   const index=root?.querySelector('.word-index');
   switch(cmd){
     case 'material':openLessonNotes();break;
+    case 'lookup':lookup(btn);break;
+    case 'hearword':sound(btn.parentElement.querySelector('strong').textContent);break;
     case 'notes':materialPanel(state.lastRead||'5.2',true);break;
     case 'page':materialPanel(arg,true);break;
     case 'excerpt':readingPanel();break;
@@ -215,6 +291,7 @@ function readerClick(btn){
       const note=btn.nextElementSibling;
       note.hidden=!note.hidden;btn.setAttribute('aria-expanded',!note.hidden);break;
     }
+    case 'story':sound(storyLines(task.text,task.kind==='write'?retell[task.n][2]:task.n)[Number(arg)]);break;
     case 'line':sound(page.blocks[Number(arg)][1].replaceAll('*',''));break;
     case 'voice':pronounceWord(chapters[page.chapter].words[Number(arg)]);break;
     case 'compare':{

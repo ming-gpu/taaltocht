@@ -328,3 +328,30 @@ p.reply{font-size:18px;font-weight:850}
 #pair-tip{font-weight:800;max-width:560px}
 #pair-tip.matched{color:#116949}
 #pair-tip.retry{color:#a43627}
+
+/* The map and the activity counter open the same progress controls. */
+.banner .manage{color:white;gap:8px;font-size:14px;min-height:32px;margin:6px 0 -7px;padding:4px 11px;border-radius:10px;background:#005b8fbd}
+.manage .icon{width:16px;height:16px}
+.manage:hover{background:#005885}
+.steps{background:#f1f5f8;white-space:nowrap;gap:4px}
+.steps:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.lesson-options select{font:inherit;width:100%;margin-top:20px;border-radius:12px;border:2px solid var(--edge);padding:11px;background:white;color:var(--ink)}
+.lesson-options .objective{color:var(--ink);font-weight:850;font-size:18px}
+.lesson-options button{margin-top:15px;width:100%}
+.lesson-options .manual-action{min-height:40px;margin-bottom:-6px}
+@media(max-width:720px){
+  .banner .manage{font-size:12px;margin:5px 0 -5px;min-height:29px}
+  .session-head .steps{min-width:0;font-size:13px;padding:8px 6px}
+}
+.support{font-size:15px;margin:12px 0;padding:10px 14px}
+.support>div{margin-top:8px;line-height:1.55}
+.support .rule-tip{margin:0;padding:8px}
+.task .rule-tip{line-height:1.45}
+.task .story-word strong{color:var(--teal)}
+.task .story-word p{font-weight:750}
+.task .word,.task .story-word{overflow-wrap:anywhere}
+@media(max-width:720px){
+  .task .rule-tip{font-size:15px;padding:12px 14px;margin:12px 0 16px}
+  .task .speech .fox{width:72px}
+  .task .speech b{min-width:0}
+}

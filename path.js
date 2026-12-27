@@ -47,7 +47,7 @@ function day(offset=0) {
   const d=new Date(); d.setDate(d.getDate()+offset);
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
-let state={extraDone:[],readPages:[],grammarDone:[],done:[],runs:{},history:{},goal:20,sound:true,words:{},notes:{},missed:[],logged:0};
+let state={extraDone:[],readPages:[],grammarDone:[],done:[],manual:[],undoable:[],runs:{},history:{},goal:20,sound:true,words:{},notes:{},missed:[],logged:0};
 for(let i=0;i<6;i++) state.words[i]={due:'2026-12-28',level:0};
 try { Object.assign(state,JSON.parse(localStorage.getItem(storage))); } catch {}
 let timeout;
@@ -135,6 +135,27 @@ const extras={
   past:['What happened?','cards',7,'Past tense']
 };
 const pathKeys=units.flatMap(([,keys])=>keys);
+const objectives={
+  0:'Understand four everyday expressions on your first day at work.',
+  1:'Tell a colleague how you feel about a decision.',
+  2:'Find out why Jacinta turned down a promotion.',
+  3:'Explain what people assume about Vincent’s job.',
+  4:'Follow Marleen’s move from law to yoga.',
+  5:'Retell Jacinta’s story and give reasons with omdat.',
+  6:'Compare Vincent’s advice with Marleen’s choices.',
+  7:'Talk about what you value in a job and what you would like to try.',
+  8:'Discuss your role, your team and a change of plans.',
+  9:'Use the words, expressions and grammar from all three stories.',
+  g0:'Find the person or thing that die or dat describes.',
+  g1:'Find the verb in a clause beginning with die or dat.',
+  g2:'Choose die or dat for people, things and plurals.',
+  g3:'Link two short sentences and put the verb in the right place.',
+  g4:'Describe colleagues and places using longer clauses.',
+  stress:'Use emphasis to show which part of a question you want to check.',
+  reply:'Accept a suggestion, keep your options open or say no.',
+  past:'Tell a story using simple past forms and past participles.',
+  review:'Recall the words and grammar due for practice.'
+};
 function lessonInfo(key){
   if(key==='review')return ['Quick review','refresh',3,'Review'];
   if(grammarKey(key)){
@@ -148,7 +169,7 @@ const complete=key=>completionList(key).includes(key);
 function current(){
   const pending=pathKeys.filter(key=>!complete(key));
   // An existing attempt (including a pre-redesign save) comes first.
-  if(state.runs[state.lastLesson] && [...pathKeys,'review'].includes(state.lastLesson))return state.lastLesson;
+  if(state.runs[state.lastLesson] && pending.includes(state.lastLesson))return state.lastLesson;
   return pending.find(key=>state.runs[key])??pending[0]??'review';
 }
 function nav(){
@@ -170,6 +191,7 @@ function trail(keys,next){
     const [title,ic,min,type]=lessonInfo(key),done=complete(key),active=key===next;
     const number=pathKeys.indexOf(key)+1;
     const caption=number?'Lesson '+number:type;
+    const status=state.manual.includes(key)?'Marked complete':min+' min';
     const label=state.runs[key]?'Resume':done?'Replay':'Start';
     const y=i*112+56;
     if(i){
@@ -185,7 +207,7 @@ function trail(keys,next){
       </button>
       <button class="step-label" ${control} ${active?'aria-current="step"':''} aria-label="${unlocked?label:'Coming up'} ${title} · ${caption} · ${min} min">
         <strong>${title}</strong>
-        <small>${caption} · ${min} min</small>
+        <small>${caption} · ${status}</small>
         ${active?'<b>'+label+ico('arrow')+'</b>':''}
       </button></div>`;
   }).join('');
@@ -204,7 +226,7 @@ function home(){
       <span>Chapter 5 ${index>=0?' &nbsp;·&nbsp; Part '+(index+1)+' of '+units.length:''}</span>
       <h1 lang="nl">Werk en beroepen</h1>
       <div class="bar"><i style="width:${completed/pathKeys.length*100}%"></i></div>
-      <small>${completed} of ${pathKeys.length} lessons complete</small>
+      ${dataButton('manage',completed+' of '+pathKeys.length+' lessons complete '+ico('arrow'),'manage','Manage lesson progress')}
     </div>
     <div class="daily">
       ${target}
@@ -225,6 +247,49 @@ function home(){
     </details>
     ${!staticSite&&completed&&(state.logged!==completed||state.missed.length)?dataButton('log','Save to study log','link'):''}
   </section></main>`;
+}
+// Manual completion advances the path without grading unseen activities.
+// Keep any unfinished attempt so the learner can resume it for full credit.
+function markLesson(key){
+  if(!pathKeys.includes(key)||complete(key))return false;
+  completionList(key).push(key);
+  state.manual.push(key);
+  state.undoable.push(key);
+  save();
+  return true;
+}
+function clearManual(key){
+  state.manual=state.manual.filter(k=>k!==key);
+  state.undoable=state.undoable.filter(k=>k!==key);
+}
+function undoMark(key){
+  if(!state.undoable.includes(key)||savingLog)return false;
+  const list=completionList(key);
+  list.splice(list.indexOf(key),1);
+  clearManual(key);
+  save();
+  return true;
+}
+function lessonOptions(key,inSession=false){
+  const number=pathKeys.indexOf(key),attempt=state.runs[key];
+  const count=attempt?attempt.at+Number(!!attempt.feedback):0;
+  const selector=inSession?'':`<select aria-label="Lesson" id="lesson-picker">${pathKeys.map((k,i)=>
+    `<option value="${i}" ${key===k?'selected':''}>${i+1}. ${lessonInfo(k)[0]}${complete(k)?' ✓':''}</option>`).join('')}</select>`;
+  const controls=inSession?dataButton('close','Keep learning','primary')+dataButton('leave','Save and exit','outline'):'';
+  let action='';
+  if(number>=0&&!complete(key)){
+    action='<p>Marking complete saves your place and updates the map. Only practice earns XP and counts toward your streak.</p>'+
+      dataButton('markdone-'+number,ico('check')+' Mark as complete',inSession?'manual-action link':'primary');
+  }else if(state.undoable.includes(key)&&!savingLog){
+    action='<p>Marked complete. Your practice is still available.</p>'+dataButton('undo-'+number,'Undo manual completion','outline');
+  }else if(number>=0){
+    action='<p>'+(state.manual.includes(key)?'Marked complete and saved to the study log.':'Lesson completed.')+'</p>';
+  }
+  popup(inSession?lessonInfo(key)[0]:'Lesson progress',`<div class="lesson-options">${selector}
+    <p class="objective">${objectives[key]}</p>
+    ${attempt?'<p>'+count+' of '+attempt.items.length+' activities finished.</p>':''}
+    ${controls}${action}${inSession?'':dataButton('close','Back to map','manual-action link')}</div>`);
+  if(!inSession)$('#lesson-picker').onchange=e=>lessonOptions(pathKeys[Number(e.target.value)]);
 }
 function collection(){
   popup('My words & grammar',`<div class="words">${ordered().map(id=>`<div class="word">
@@ -344,37 +409,53 @@ const sequence=(count,make)=>Array.from({length:count},(_,i)=>make(i));
 function makeRun(key){
   let items=[];
   if(extras[key])items=extraRun(key);
-  else if(grammarKey(key))items=grammarRun(key);
-  else if(key==='review'){
+  else if(grammarKey(key)){
+    items=grammarRun(key);
+    if(key==='g3')items.splice(3,0,{kind:'join',n:1});
+    if(key==='g4')items.splice(3,0,{kind:'spot',n:1,id:41});
+  }else if(key==='review'){
     const ids=ordered().slice(0,6);
     items=ids.map((id,i)=>i%3===0 && bank[id][2]?build(id):i%3===1 && id>=6 && id<14?play(id):recallTask(id));
+    // Review related words as a set instead of six consecutive gap fills.
+    for(const [low,high] of [[1,5],[6,13],[14,23],[24,32]]){
+      const related=ids.filter(id=>id>=low&&id<=high);
+      if(related.length>=4){
+        items.splice(3,0,pairs(related.slice(0,3)));
+        break;
+      }
+    }
   } else if(key===0){
     items=[build(0),contextualTask('idiom',7),contextualTask('idiom',8),build(7),
       contextualTask('idiom',6),contextualTask('idiom',9),play(6),build(9)];
   } else if(key===1){
-    items=[build(6),contextualTask('idiom',10),contextualTask('idiom',11),build(10),
+    items=[state.words[6]?build(6):play(6),contextualTask('idiom',10),contextualTask('idiom',11),build(10),
       contextualTask('idiom',12),contextualTask('idiom',13),play(11),pairs([10,11,12,13])];
   } else if(key<=4){
     const text=key-2, base=24+3*text;
-    const recall=[9,7,10][text];
-    items=[build(recall),
-      ...sequence(3,n=>episodeTask(text,n)),{kind:'glossary',text},
-      pairs([base,base+1,base+2]),recallTask(base+1)];
+    items=[episodeTask(text,0),episodeTask(text,1),recallTask(base+1),
+      episodeTask(text,2),pairs([base,base+1,base+2]),play([9,7,10][text])];
 
   } else if(key<=6){
     items=sequence(key===5?5:6,i=>{
       const n=i+(key===5?0:5);
       return {kind:'write',n,text:n<5?0:n<8?1:2};
     });
+    if(key===5)items.splice(3,0,ruleTask(44));
   } else if(key===7){
     items=sequence(8,n=>({kind:'speak',n}));
+    items.splice(3,0,play(11));
   } else if(key===8){
     items=[18,20,17,14,15,19,21,16,22,23].map(id=>contextualTask('situation',id));
-    items.splice(8,0,pairs([14,16,17,18]));
+    items.splice(7,0,pairs([14,15,17,18]));
   } else {
-    items=[{kind:'connect'},build(11),play(13),recallTask(16),pairs([15,17,21,23]),build(10),recallTask(0)];
+    items=[{kind:'connect'},build(11),play(13),recallTask(16),pairs([15,17,21,23]),
+      {kind:'blank',n:2,id:36},build(10),{kind:'speak',n:6}];
   }
-  if(Number.isInteger(key))items.splice(key===0?0:Math.min(3,items.length),0,ruleTask(pathRules[key]));
+  // Teach the grammar just before the learner needs it in the story or retell.
+  if(Number.isInteger(key)){
+    const position=[0,3,3,3,3,0,3,7,3,3][key];
+    items.splice(position,0,ruleTask(pathRules[key]));
+  }
   if(key!=='review'){
     const due=ordered().filter(id=>state.words[id].due<=day() && !items.some(t=>t.id===id || t.ids?.includes(id)));
     const warmup=due.slice(0,items.length>8?1:2).map(id=>({...recallTask(id),warmup:true}));
@@ -413,6 +494,13 @@ function start(key){
   active=state.lastLesson=key;
   run=state.runs[key] ||= makeRun(key);
   upgradeRun(run);
+  // Remove the old vocabulary screen without shifting an in-progress answer.
+  for(let i=run.items.length-1;i>=0;i--){
+    if(run.items[i].kind!=='glossary')continue;
+    run.items.splice(i,1);
+    if(i<run.at)run.at--;
+  }
+  if(run.at>=run.items.length)return finish();
   if(Number.isInteger(key)&&!run.items.some(t=>t.kind==='rule'&&t.id===pathRules[key])){
     run.items.push(ruleTask(pathRules[key]));
   }
@@ -460,7 +548,7 @@ function challenge(){
   const {kind,id,n,text}=task, word=bank[id], story=course.readings[text];
   const retry=task.retry?'Review · ':task.warmup?'Warm-up · ':'';
   switch(kind){
-    case 'episode':case 'stress':case 'reply':case 'pastBuild':case 'past':return guidedChallenge();
+    case 'episode':case 'stress':case 'contrast':case 'reply':case 'pastBuild':case 'past':return guidedChallenge();
     case 'choice':case 'audio':case 'idiom':case 'situation':return contextView(retry);
     case 'build':return heading(retry+'Sentence builder','Make the Dutch sentence')+
       `<div class="speech">${fox}<b>${word[3]}</b></div><div class="tiles selected"></div><div class="tiles pool"></div>`;
@@ -470,20 +558,16 @@ function challenge(){
       '<div class="tiles international">'+story.international.map((w,k)=>dataButton('mark-'+k,w,'mark')).join('')+'</div>';
     case 'read':return heading('Opdracht 1 · Tekst '+(text+1),course.underline,'Tap each profession once. Open the reading panel for word meanings and audio.')+
       readButton('ref:5.2-t'+(text+1),ico('book')+' Read & listen','material-open')+passage(text,true)+glossary(text);
-    case 'glossary':return heading('Story vocabulary','Three words to remember')+
-      (state.notes['flag'+text]?.length?'<p class="detail">You flagged '+state.notes['flag'+text].join(' · ')+'</p>':'')+
-      '<div class="panel words">'+bank.slice(24+3*text,27+3*text).map(([nl,en],k)=>{
-        const q=cardFor({id:24+3*text+k});
-        return '<div class="story-word"><strong lang="nl">'+nl+'</strong> · '+en+'<p lang="nl">'+q.line.replace('___',q.options[0])+'</p></div>';
-      }).join('')+'</div>'+glossary(text);
     case 'reflect':return heading('Opdracht 1 · C',course.reflect,'Compare your predictions and tap the professions you found.')+
       (state.notes.predict?'<p class="quote">'+escapeText(state.notes.predict)+'</p>':'')+course.readings.map((r,k)=>`<details><summary>${r.title}</summary>${passage(k,false)}</details>`).join('')+
       phraseView()+'<div class="tiles international">'+task.options.map((w,k)=>dataButton('job-'+k,w,'mark')).join('')+'</div>';
     case 'write':return heading('Retell the story',retell[n][0],'Tap the phrases in order to complete the sentence.')+
       readButton('excerpt',ico('book')+' Read again','material-open')+
+      support(teachingTip(retell[n][4]),'Grammar hint')+
       '<p class="retell" lang="nl"></p><div class="tiles pool"></div>';
     case 'speak':return heading('Conversation','Your turn','Pick a reply or record your own answer.')+
       `<div class="speech">${fox}<b lang="nl">${questions[n]}</b>${listenButton()}</div>
+      ${support(talkEnglish[n].join('<br>'))}
       ${phraseView()}<div class="recorder">${dataButton('record',ico('mic')+' Record','outline')}<span id="mic-status">Up to 30 seconds · local playback</span></div>`;
     case 'pairs':return heading(retry+'Vocabulary','Match the pairs')+pairView();
     case 'connect':return heading('Checkpoint','Match the same meaning')+pairView();
@@ -503,26 +587,33 @@ function showTask(){
   const length=run.items.length;
   const count=run.at+Number(!!run.feedback);
   const matching=['connect','pairs','join'].includes(task.kind);
-  const checkLabel=({glossary:'Practise',preview:'Read',predict:'Save prediction',reflect:'Compare',speak:'Partner reply'})[task.kind]||'Check';
+  const checkLabel=({preview:'Read',predict:'Save prediction',reflect:'Compare',speak:'Partner reply'})[task.kind]||'Check';
   app.innerHTML=`<main class="session">
     <div class="session-head">${dataButton('exit',ico('close'),'round','Save and exit')}
     <div class="bar" role="progressbar" aria-label="Lesson progress" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="${length}"><i style="width:${100*count/length}%"></i></div>
-    ${dataButton('overview',(run.at+1)+' / '+length,'steps','Lesson overview')}
+    ${dataButton('overview',(run.at+1)+' / '+length,'steps','Lesson overview and progress')}
     <button class="material-open" data-reader="material" aria-label="Lesson notes" title="Lesson notes">${ico('book')} Notes</button>${soundSwitch()}</div>
     <div class="task ${task.kind}">${challenge()}</div>
     <div class="bottom"><div class="tray"><small>${currentTitle()}</small>${matching?'<div id="pair-tip" role="status">Pick one from each column.</div>':dataButton('check',checkLabel,'primary')}</div></div></main>`;
   if(['build','write','combine','pastBuild'].includes(task.kind))drawTiles();
   if($('.phrases'))drawPhrase();
-  document.querySelectorAll('.mark,.stress .tile').forEach(el=>{
-    const [action,i]=el.dataset.action.split('-');
-    el.setAttribute('aria-pressed',(action==='job'?run.jobs:run.selected).includes(Number(i)));
-  });
+  drawMarks();
   if($('.pairs'))drawPairs();
   document.querySelectorAll('.option').forEach((b,k)=>b.setAttribute('aria-pressed',task.kind==='combine'?run.link===k:run.selected.includes(k)));
   if(run.feedback)showFeedback();
   else{
     ready();
     if(task.kind==='episode'&&!run.selected.length)readingPanel();
+  }
+}
+function drawMarks(){
+  document.querySelectorAll('.mark,.stress .tile').forEach(el=>{
+    const [action,i]=el.dataset.action.split('-');
+    el.setAttribute('aria-pressed',(action==='job'?run.jobs:run.selected).includes(Number(i)));
+  });
+  if(task.kind==='refer'){
+    const word=$('.interactive-line .mark[aria-pressed=true]');
+    $('.referent').textContent=word?word.textContent.replace(/[,.?]$/,''):'____';
   }
 }
 function ready(){
@@ -535,7 +626,7 @@ function ready(){
       check.disabled=recorder?.state==='recording'||(!recorded&&!groups().every((_,i)=>run.selected[i]!=null))||(task.kind==='reflect'&&!run.jobs.length);
       break;
     case 'spot':check.disabled=run.selected.length!==2;break;
-    case 'preview':case 'glossary':check.disabled=false;break;
+    case 'preview':check.disabled=false;break;
     default:check.disabled=!run.selected.length;
   }
 }
@@ -608,13 +699,17 @@ function showFeedback(){
   if(!self&&task.kind!=='combine'){
     const selected=$('.task .option[aria-pressed=true]');
     selected?.classList.add(ok?'right':'wrong');
-    if(!ok&&['idiom','choice','situation','audio','past','episode'].includes(task.kind)){
-      $('.task [data-action="pick-'+task.options.indexOf(0)+'"]')?.classList.add('right');
+    if(!ok&&selected){
+      const {kind,n,options,id}=task;
+      const correct=kind==='rule'?options.indexOf(rules[id][3]):
+        kind==='blank'?pronouns.indexOf(g.pronouns[n]):
+        kind==='discover'?discoverKeys[n]:options.indexOf(kind==='reply'?task.tone:0);
+      $('.task [data-action="pick-'+correct+'"]')?.classList.add('right');
     }
   }
   const bottom=$('.bottom');
   bottom.className='bottom '+(self?'neutral':ok?'yes':'no');
-  const label=self?'Compare':ok?'Goed zo!':task.retry?'Check the correction':'Try this again soon';
+  const label=self?'Compare':ok?'Goed zo!':task.retry?'Check the correction':'You’ll try this again';
   bottom.innerHTML=`<div class="tray"><div class="message" role="status"><h2>${ico(self?'book':ok?'check':'refresh')}${label}</h2>${html}</div>
     ${dataButton('continue',last?'Finish':'Continue','primary')}</div>`;
   const bar=$('.session-head .bar');
@@ -629,7 +724,7 @@ function check(){
   const {kind,id,n,text}=task, word=bank[id], pick=run.selected[0];
   const audioExample=id>=6 && id<14 ? dataButton('say-'+id,ico('sound')+' Hear example','link'):'';
   switch(kind){
-    case 'episode':case 'stress':case 'reply':case 'pastBuild':case 'past':checkGuided();break;
+    case 'episode':case 'stress':case 'contrast':case 'reply':case 'pastBuild':case 'past':checkGuided();break;
     case 'choice':case 'audio':case 'idiom':case 'situation':checkContext(pick);break;
     case 'build':{
       const reply=run.selected.map(k=>task.order[k]).join(' ');
@@ -655,7 +750,6 @@ function check(){
     case 'preview':
       state.notes['flag'+text]=run.selected.map(k=>course.readings[text].international[k]);
       nextTask();break;
-    case 'glossary':nextTask();break;
     case 'read':{
       const words=[...document.querySelectorAll('.story .mark')];
       const jobIndex=w=>course.readings[text].jobs.findIndex(job=>{
@@ -679,9 +773,10 @@ function nextTask(){
 function finish(){
   resetAudio();window.scrollTo(0,0);
   const completed=completionList(active);
-  const first=active!=='review'&&!completed.includes(active);
+  const first=active!=='review'&&(!completed.includes(active)||state.manual.includes(active));
   const xp=first?20:10;
-  if(first)completed.push(active);
+  if(first&&!completed.includes(active))completed.push(active);
+  clearManual(active);
   state.history[day()]=(state.history[day()]||0)+xp;
   delete state.runs[active];save();
   const next=current();
@@ -696,17 +791,21 @@ function finish(){
     ${staticSite?'<small>Progress saved in this browser.</small>':pathKeys.some(complete)?dataButton('log','Save to study log','link'):''}
     <p id="log-status" role="status"></p></section>`;
 }
+let savingLog=false;
 async function logProgress(btn){
-  if(staticSite)return;
+  if(staticSite||savingLog)return;
+  savingLog=true;
   btn.disabled=true;
   const done=state.done.slice(),extra=[...state.grammarDone,...state.extraDone],missed=state.missed.slice();
   try{
     const res=await fetch('/study-log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({section:'5.2',done,extra,missed})});
     if(!res.ok || !(await res.json()).ok)throw Error();
     state.logged=done.length+extra.length;
+    state.undoable=state.undoable.filter(key=>!done.includes(key)&&!extra.includes(key));
     state.missed=state.missed.filter(id=>!missed.includes(id));
     save();btn.textContent='Saved to study log ✓';
   }catch{btn.disabled=false;toast('Couldn’t update the study files. Your browser still has the lesson.');}
+  finally{savingLog=false;}
 }
 async function record(btn){
   if(recorder?.state==='recording'){recorder.stop();return;}
@@ -782,15 +881,26 @@ document.addEventListener('click',e=>{
       if(run.jobs.includes(n))run.jobs.splice(run.jobs.indexOf(n),1);else run.jobs.push(n);
       btn.setAttribute('aria-pressed',run.jobs.includes(n));save();ready();break;
     case 'mark':case 'tile':
-      if(['refer','stress'].includes(task.kind)&&!run.selected.includes(n)){
-        run.selected=[];document.querySelectorAll('.mark,.stress .tile').forEach(el=>el.setAttribute('aria-pressed',false));
+      if(run.selected.includes(n))run.selected.splice(run.selected.indexOf(n),1);
+      else{
+        if(['refer','stress'].includes(task.kind))run.selected=[];
+        if(task.kind==='spot'&&run.selected.length===2)run.selected.shift();
+        run.selected.push(n);
       }
-      if(run.selected.includes(n))run.selected.splice(run.selected.indexOf(n),1);else run.selected.push(n);
-      if(action==='mark')btn.setAttribute('aria-pressed',run.selected.includes(n));else drawTiles();
+      if(action==='mark')drawMarks();else drawTiles();
       save();ready();break;
     case 'check':check();break;
     case 'continue':nextTask();break;
-    case 'overview':popup(currentTitle(),'<p>'+run.at+' of '+run.items.length+' activities finished. Your answers are saved as you go.</p>'+dataButton('close','Keep learning','primary')+dataButton('leave','Save and exit','outline'));break;
+    case 'overview':lessonOptions(active,true);break;
+    case 'manage':lessonOptions(current()==='review'?pathKeys.at(-1):current());break;
+    case 'markdone':case 'undo':{
+      const marked=action==='markdone';
+      if(marked?markLesson(pathKeys[n]):undoMark(pathKeys[n])){
+        exitLesson();
+        toast('Lesson '+(n+1)+(marked?' marked complete.':' restored.'));
+      }
+      break;
+    }
     case 'leave':dialog.close();exitLesson();break;
     case 'log':logProgress(btn);break;
   }
