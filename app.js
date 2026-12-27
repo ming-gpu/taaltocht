@@ -129,7 +129,7 @@ $('#sound').onclick = () => {
   soundIcon();
   save();
   if (effects) blip(true);
-  else window.speechSynthesis?.cancel();
+  else silence();
 };
 
 const speaker = '<button class="listen" aria-label="Listen in Dutch" title="Listen in Dutch">'+icon('sound')+'</button>';
@@ -152,7 +152,7 @@ let recording, playback, stream, recordingURL, timer, audioSession=0;
 function stopAudio() {
   audioSession++;
   $('#toast').hidden = true;
-  window.speechSynthesis?.cancel();
+  silence();
   document.querySelectorAll('.playing').forEach(el=>el.classList.remove('playing'));
   clearTimeout(timer);
   if (recording?.state==='recording') recording.stop();
@@ -165,31 +165,14 @@ function stopAudio() {
 }
 function speak(text,button=$('.listen')) {
   if (recording?.state==='recording') return notify('Stop your recording first.');
-  const synth = window.speechSynthesis;
-  const fail = () => {
-    const msg = 'No Dutch voice available. Install a Dutch voice on your device or try another browser.';
-    if (dialog.open && $('#voiceNotice')) { $('#voiceNotice').hidden=false; $('#voiceNotice').textContent = msg; }
-    else notify(msg);
-  };
-  if (!synth) return fail();
-  synth.cancel();
   playback?.pause();
-  const voices = synth.getVoices();
-  const voice = voices.find(v=>/^nl[-_]NL$/i.test(v.lang)) || voices.find(v=>/^nl\b/i.test(v.lang));
-  if (voices.length && !voice) return fail();
-  const line = new SpeechSynthesisUtterance(text);
-  line.lang='nl-NL';
-  if (voice) line.voice=voice;
-  line.rate=.88;
-  line.onstart = () => button.classList.add('playing');
-  line.onend = () => button.classList.remove('playing');
-  line.onerror = e => {
-    button.classList.remove('playing');
-    if (!['canceled','interrupted'].includes(e.error)) fail();
-  };
-  synth.speak(line);
+  const notice = $('#voiceNotice');
+  if (notice) notice.hidden=true;
+  playDutch(text,button,msg=>{
+    if (dialog.open && notice) { notice.hidden=false; notice.textContent=msg; }
+    else notify(msg);
+  });
 }
-window.speechSynthesis?.getVoices();
 function resetMic(btn) {
   btn.innerHTML = icon('mic')+'<span>Speak</span>';
   btn.classList.remove('live');
@@ -225,7 +208,7 @@ function bindRecord() {
         replay.title='Play your recording';
         replay.setAttribute('aria-label',replay.title);
         replay.onclick = () => {
-          window.speechSynthesis?.cancel();
+          silence();
           playback.currentTime = 0;
           playback.play().catch(()=>notify('Unable to play the recording.'));
         };

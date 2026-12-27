@@ -88,30 +88,11 @@ dialog.onclose=()=>{
   if(dialog.querySelector('.reader'))silence();
   dialog.replaceChildren();
 };
-let audio, audioCtx, recorder, mic, clip, audioURL, recordingTimer;
-function silence(){
-  audio?.pause();
-  window.speechSynthesis?.cancel();
+let audioCtx, recorder, mic, clip, audioURL, recordingTimer;
+function sound(text,button,url){
+  clip?.pause();
+  playDutch(text,button,toast,url);
 }
-function sound(text,id){
-  silence();
-  if(id>=6 && id<14){
-    audio=new Audio('assets/phrase-'+(id-6)+'.mp3');
-    audio.play().catch(()=>toast('Audio unavailable.'));
-    return;
-  }
-  const synth=window.speechSynthesis;
-  const fail=()=>toast('Install a Dutch voice on your device for read-aloud.');
-  if(!synth)return fail();
-  const voice=synth.getVoices().find(v=>/^nl/i.test(v.lang));
-  if(!voice && synth.getVoices().length)return fail();
-  const u=new SpeechSynthesisUtterance(text);
-  if(voice)u.voice=voice;
-  u.lang='nl-NL';u.rate=.88;
-  u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))fail();};
-  synth.speak(u);
-}
-window.speechSynthesis?.getVoices();
 function chime(good){
   if(!state.sound || !window.AudioContext)return;
   audioCtx ||= new AudioContext();
@@ -391,7 +372,7 @@ function contextView(retry){
   if(kind==='audio')return heading(retry+label,q.audioLine?'What does the speaker mean?':q.ask,q.audioLine?'Your team is discussing a possible delay.':q.scene)+
     '<div class="speech">'+fox+dataButton('listen',ico('sound')+' Play audio','listen big')+'</div>'+
     '<details><summary>Show transcript</summary><p lang="nl">'+exampleLine(q.line)+'</p></details>'+choices;
-  const audioBtn=kind==='idiom'&&!q.audioLine?listenButton():'';
+  const audioBtn=kind==='idiom'?listenButton():'';
   return heading(retry+label,q.ask,q.scene)+
     (q.line?'<div class="example"><div lang="nl">'+exampleLine(q.line)+'</div>'+audioBtn+'</div>':'')+
     '<div lang="'+(kind==='idiom'?'en':'nl')+'">'+choices+'</div>';
@@ -593,7 +574,7 @@ function showTask(){
     <div class="bar" role="progressbar" aria-label="Lesson progress" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="${length}"><i style="width:${100*count/length}%"></i></div>
     ${dataButton('overview',(run.at+1)+' / '+length,'steps','Lesson overview and progress')}
     <button class="material-open" data-reader="material" aria-label="Lesson notes" title="Lesson notes">${ico('book')} Notes</button>${soundSwitch()}</div>
-    <div class="task ${task.kind}">${challenge()}</div>
+    <div class="task ${task.kind==='pairs'?'matching':task.kind}">${challenge()}</div>
     <div class="bottom"><div class="tray"><small>${currentTitle()}</small>${matching?'<div id="pair-tip" role="status">Pick one from each column.</div>':dataButton('check',checkLabel,'primary')}</div></div></main>`;
   if(['build','write','combine','pastBuild'].includes(task.kind))drawTiles();
   if($('.phrases'))drawPhrase();
@@ -722,7 +703,7 @@ function showFeedback(){
 function check(){
   if(run.feedback || !$('[data-action="check"]:enabled'))return;
   const {kind,id,n,text}=task, word=bank[id], pick=run.selected[0];
-  const audioExample=id>=6 && id<14 ? dataButton('say-'+id,ico('sound')+' Hear example','link'):'';
+  const audioExample=id>=6 && id<14 ? dataButton('example',ico('sound')+' Hear example','link'):'';
   switch(kind){
     case 'episode':case 'stress':case 'contrast':case 'reply':case 'pastBuild':case 'past':checkGuided();break;
     case 'choice':case 'audio':case 'idiom':case 'situation':checkContext(pick);break;
@@ -743,7 +724,7 @@ function check(){
       }else{
         run.voiceAnswer=recorded;
         feedback(true,'<b>'+(recorded?'One possible answer':'Your partner')+'</b><p lang="nl">'+partnerLine()+'</p>'+dataButton('partner',ico('sound')+' Listen','link'),true);
-        if(window.speechSynthesis?.getVoices().some(v=>/^nl/i.test(v.lang)))sound(partnerLine());
+        if(state.sound)sound(partnerLine(),$('[data-action=partner]'));
       }
       break;
     }
@@ -867,11 +848,12 @@ document.addEventListener('click',e=>{
     case 'sound':
       state.sound=!state.sound;save();btn.outerHTML=soundSwitch();
       if(state.sound)chime(true);else silence();break;
-    case 'say':sound(bank[n][0],n);break;
-    case 'listen':sound(task.kind==='speak'?questions[task.n]:bank[task.id][0],task.id);break;
-    case 'partner':sound(partnerLine());break;
+    case 'say':sound(bank[n][0],btn);break;
+    case 'example':sound(btn.parentElement.querySelector('b').textContent,btn);break;
+    case 'listen':sound(task.kind==='speak'?questions[task.n]:cardFor(task).line.replaceAll('**',''),btn);break;
+    case 'partner':sound(partnerLine(),btn);break;
     case 'record':record(btn);break;
-    case 'replay':clip.currentTime=0;clip.play().catch(()=>toast('Playback failed. Record again.'));break;
+    case 'replay':silence();clip.currentTime=0;clip.play().catch(()=>toast('Playback failed. Record again.'));break;
     case 'pick':
       if(task.kind==='combine')run.link=n;else run.selected=[n];
       document.querySelectorAll('.option').forEach(b=>b.setAttribute('aria-pressed',b===btn));save();ready();break;

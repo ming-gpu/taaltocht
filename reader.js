@@ -263,11 +263,10 @@ function presentWord(root){
     <div hidden class="quiz-feedback"><p>${escapeText(en)}</p>
       <div class="reader-jumps">${readButton('again','Repeat','outline')}${readButton('known','Got it','primary')}</div></div>`;
 }
-function pronounceWord([nl,,example,voice]){
+function pronounceWord([nl,,example,voice],btn){
   const phrase=nl.replace(/^(.+), (de|het)$/,'$2 $1');
-  if(voice==null||(!staticSite&&location.protocol==='file:'))return sound(phrase+'. '+example);
-  silence();audio=new Audio('voice/'+voice+'.mp3');
-  audio.play().catch(()=>toast('Audio unavailable.'));
+  const url=voice==null||(!staticSite&&location.protocol==='file:')?null:'voice/'+voice+'.mp3';
+  sound(phrase+'. '+example,btn,url);
 }
 function readerClick(btn){
   const [cmd,arg]=btn.dataset.reader.split(':');
@@ -277,7 +276,7 @@ function readerClick(btn){
   switch(cmd){
     case 'material':openLessonNotes();break;
     case 'lookup':lookup(btn);break;
-    case 'hearword':sound(btn.parentElement.querySelector('strong').textContent);break;
+    case 'hearword':sound(btn.parentElement.querySelector('strong').textContent,btn);break;
     case 'notes':materialPanel(state.lastRead||'5.2',true);break;
     case 'page':materialPanel(arg,true);break;
     case 'excerpt':readingPanel();break;
@@ -292,9 +291,9 @@ function readerClick(btn){
       const note=btn.nextElementSibling;
       note.hidden=!note.hidden;btn.setAttribute('aria-expanded',!note.hidden);break;
     }
-    case 'story':sound(storyLines(task.text,task.kind==='write'?retell[task.n][2]:task.n)[Number(arg)]);break;
-    case 'line':sound(page.blocks[Number(arg)][1].replaceAll('*',''));break;
-    case 'voice':pronounceWord(chapters[page.chapter].words[Number(arg)]);break;
+    case 'story':sound(storyLines(task.text,task.kind==='write'?retell[task.n][2]:task.n)[Number(arg)],btn);break;
+    case 'line':sound(page.blocks[Number(arg)][1].replaceAll('*',''),btn);break;
+    case 'voice':pronounceWord(chapters[page.chapter].words[Number(arg)],btn);break;
     case 'compare':{
       const reply=document.createElement('p');
       reply.className='reaction';reply.textContent='Mogelijk antwoord · '+contrasts[Number(arg)][1]+' '+contrasts[Number(arg)][2];
