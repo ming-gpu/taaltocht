@@ -371,3 +371,4 @@ p.reply{font-size:18px;font-weight:850}
   .task:has(.pairs)+.bottom{padding-top:8px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
   .task:has(.pairs)+.bottom .tray{gap:8px}
 }
+.open-audio{display:block;color:var(--teal);font-size:14px;text-align:center;padding:12px 0 4px}

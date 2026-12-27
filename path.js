@@ -369,9 +369,13 @@ function contextView(retry){
   const {kind,id,options}=task,q=cardFor(task);
   const label=kind==='audio'?'Listening':kind==='idiom'?'Everyday expressions':id<6?'At the market':id<14?'Recall':'At work';
   const choices=options.map((k,i)=>option(q.options[k],i)).join('');
-  if(kind==='audio')return heading(retry+label,q.audioLine?'What does the speaker mean?':q.ask,q.audioLine?'Your team is discussing a possible delay.':q.scene)+
-    '<div class="speech">'+fox+dataButton('listen',ico('sound')+' Play audio','listen big')+'</div>'+
+  if(kind==='audio'){
+    const file=dutchClips[q.line.replaceAll('**','')];
+    const direct=file?'<a class="open-audio" target="_blank" rel="noopener" href="assets/'+file+'">Open recording ↗</a>':'';
+    return heading(retry+label,q.audioLine?'What does the speaker mean?':q.ask,q.audioLine?'Your team is discussing a possible delay.':q.scene)+
+    '<div class="speech">'+fox+'<div>'+dataButton('listen',ico('sound')+' Play audio','listen big')+direct+'</div></div>'+
     '<details><summary>Show transcript</summary><p lang="nl">'+exampleLine(q.line)+'</p></details>'+choices;
+  }
   const audioBtn=kind==='idiom'?listenButton():'';
   return heading(retry+label,q.ask,q.scene)+
     (q.line?'<div class="example"><div lang="nl">'+exampleLine(q.line)+'</div>'+audioBtn+'</div>':'')+
@@ -793,6 +797,7 @@ async function record(btn){
   resetAudio(); btn.disabled=true;
   const status=$('#mic-status');
   try {
+    audioMode('auto');
     const input=await navigator.mediaDevices.getUserMedia({audio:true});
     if(!btn.isConnected||run.feedback){input.getTracks().forEach(t=>t.stop());return;}
     mic=input;
@@ -853,7 +858,7 @@ document.addEventListener('click',e=>{
     case 'listen':sound(task.kind==='speak'?questions[task.n]:cardFor(task).line.replaceAll('**',''),btn);break;
     case 'partner':sound(partnerLine(),btn);break;
     case 'record':record(btn);break;
-    case 'replay':silence();clip.currentTime=0;clip.play().catch(()=>toast('Playback failed. Record again.'));break;
+    case 'replay':silence();audioMode('playback');clip.currentTime=0;clip.play().catch(()=>toast('Playback failed. Record again.'));break;
     case 'pick':
       if(task.kind==='combine')run.link=n;else run.selected=[n];
       document.querySelectorAll('.option').forEach(b=>b.setAttribute('aria-pressed',b===btn));save();ready();break;

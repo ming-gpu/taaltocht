@@ -188,6 +188,7 @@ function bindRecord() {
     const session = audioSession;
     btn.disabled = true;
     try {
+      audioMode('auto');
       const mic = await navigator.mediaDevices.getUserMedia({audio:true});
       if (session!==audioSession) { mic.getTracks().forEach(t=>t.stop()); return; }
       stream = mic;
@@ -209,6 +210,7 @@ function bindRecord() {
         replay.setAttribute('aria-label',replay.title);
         replay.onclick = () => {
           silence();
+          audioMode('playback');
           playback.currentTime = 0;
           playback.play().catch(()=>notify('Unable to play the recording.'));
         };
