@@ -1,0 +1,66 @@
+/* Reading panels and course notes */
+.reader{overflow-wrap:anywhere;--paper:#f5f9fc}
+.reader select{min-width:0;max-width:100%;font:800 16px/1.5 Nunito,sans-serif;background:white;color:var(--ink);border:2px solid var(--edge);border-radius:13px;padding:10px 12px;cursor:pointer;text-overflow:ellipsis}
+.reader select:focus-visible{outline:3px solid var(--blue)}
+.reader .link{margin:0}
+.reader h2{margin:27px 0 13px}
+.reader h3{line-height:1.35;letter-spacing:-.3px}
+.reader-page{margin-top:24px}
+.reader-page h1{font-size:clamp(23px,3vw,32px);line-height:1.25;margin:6px 0 16px}
+.reader .reader-tip,.reader .resource-note{font-size:15px;line-height:1.55;border-radius:12px;padding:12px 15px;background:var(--foam);color:var(--deep);margin:14px 0}
+.reader .resource-note{background:#fff6e2;color:#8a591e}
+.reader .reading-text p,.reader .reading-text td{color:var(--ink);font-weight:600;line-height:1.72;font-size:18px;margin:14px 0;white-space:pre-line}
+.reading-text h3{margin:24px 0 10px;font-size:21px}
+.read-line{display:flex;align-items:flex-start;gap:12px}
+.read-line>p{flex:1;min-width:0}
+.read-line>.round{margin-top:11px;color:var(--blue);background:#eff8ff;width:34px;height:34px}
+.read-line>.round .icon{width:19px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gloss-word{display:inline;font-weight:inherit;text-decoration:underline dotted #00957e 2px;text-underline-offset:4px}
+.gloss-word:hover,.gloss-word[aria-expanded=true]{background:var(--foam);color:var(--teal);border-radius:6px}
+.meaning{border-radius:6px;background:#d7f8ee;padding:2px 6px;font-size:15px;font-weight:800;color:#07695d;margin:0 4px}
+.word-strip,.reader-jumps{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0 22px}
+.word-strip span{font-size:15px;background:var(--paper);padding:6px 10px;border-radius:9px}
+.reader-jumps .link{background:var(--paper);border-radius:10px;padding:8px 11px}
+.reader .scroll-table{overflow-x:auto;border:2px solid var(--edge);border-radius:14px;margin:16px 0}
+.reading-text table{width:100%;border-collapse:collapse}
+.reader .reading-text td{font-size:16px;line-height:1.45;min-width:118px;padding:10px 14px;vertical-align:top}
+.reading-text td:first-child{font-weight:800}
+.reading-text tr:nth-child(odd){background:var(--paper)}
+.read-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:2px solid var(--edge);margin-top:30px;padding:22px 0}
+.read-footer .primary,.read-footer .outline,.reader .outline{width:auto;min-width:0;padding:10px 16px}
+.reader .contrast{background:var(--paper);border-radius:16px;padding:16px 18px;margin:12px auto}
+.reader .contrast p{margin:0}
+.contrast .link,.contrast select{margin-top:9px}
+.contrast mark{padding:1px 3px;border-radius:6px;background:#ffe489;color:#593606;font-weight:900}
+.reader .contrast .reaction:not(:empty){font-size:16px;color:var(--deep);margin-top:10px;font-weight:850}
+.reader .contrast .incorrect:not(:empty){color:#a03920}
+.word-index{margin:20px auto}
+.word-index input{margin:16px 0}
+.dictionary-entry{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--edge)}
+.dictionary-entry .round{background:#eaf6ff;color:#1b78aa}
+.dictionary-entry p{margin:3px 0 0;font-weight:600}
+.word-index section{max-height:55dvh;overflow-y:auto}
+.reader .option.correct{background:var(--foam);border-color:var(--mint)}
+.reader .option.incorrect{background:#fff0eb;border-color:#ee8e75}
+.quiz-feedback p{margin:15px 0}
+dialog:has(.reader){padding:0 23px 20px;width:min(760px,96%);overscroll-behavior:contain}
+dialog:has(.reader)>.row{position:sticky;top:0;background:white;z-index:2;border-bottom:2px solid var(--edge);padding:10px 0;margin-bottom:15px}
+dialog .page-picker{width:100%}
+dialog:has(.reader) #modal-status:not(:empty){position:sticky;bottom:0;background:var(--ink);color:white;padding:10px;border-radius:10px}
+body:has(dialog[open]){overflow:hidden}
+.material-open{color:var(--teal);background:var(--foam);border-radius:11px;padding:8px 12px;gap:6px;font-size:15px}
+@media(max-width:720px){
+  .material-open{font-size:0;gap:0;padding:6px}
+  .read-footer{gap:9px}
+  .reader .reading-text p{font-size:17px}
+  .reader .reading-text td{font-size:15px;padding:10px}
+  .read-line{gap:7px}
+  dialog:has(.reader){padding-inline:15px}
+  .read-footer .primary,.read-footer .outline{padding:8px 11px;font-size:12px}
+  .read-footer .icon{width:16px}
+  .reader .contrast{padding:12px}
+  .word-index .outline{font-size:12px;padding:10px}
+  .word-index h3{font-size:16px}
+}
+
